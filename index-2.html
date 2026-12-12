@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070b20">
+<title>Альфред — голосовой помощник</title>
+<style>
+:root{color-scheme:dark;--cyan:#76eaff;--violet:#a88cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 35%,#1b2858 0,#0b1230 38%,#050817 78%);color:#eef4ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,560px);padding:28px 20px 36px;text-align:center}
+h1{font-size:clamp(30px,8vw,42px);letter-spacing:.08em;margin:8px 0 4px}
+.sub{color:#aebcde;margin:0 0 18px}
+.scene{height:285px;display:grid;place-items:center;position:relative;overflow:hidden}
+.orbit{position:absolute;width:250px;height:250px;border:1px solid #6beaff55;border-radius:50%;transform:rotate(-25deg) scaleY(.42);box-shadow:0 0 28px #68dcff22}
+.orbit.two{width:300px;height:300px;transform:rotate(55deg) scaleY(.34);border-color:#b08cff55}
+.sphere{width:166px;height:166px;border-radius:50%;position:relative;background:radial-gradient(circle at 34% 28%,#e6ffff 0 2%,#9af4ff 8%,#4a8dce 27%,#243b82 55%,#111638 75%);box-shadow:inset -18px -20px 35px #02061b, inset 8px 8px 24px #d5ffffaa,0 0 34px #5feaff99,0 0 95px #5279ff66;animation:breathe 4s ease-in-out infinite}
+.sphere:before{content:"";position:absolute;inset:15px 25px 35px 22px;border-radius:50%;background:linear-gradient(135deg,#ffffff77,transparent 58%);filter:blur(8px)}
+.sphere.listening{animation:listen .8s ease-in-out infinite alternate;box-shadow:0 0 45px #75faff,0 0 120px #5c7dff99}
+@keyframes breathe{50%{transform:scale(1.055);filter:hue-rotate(10deg)}}
+@keyframes listen{to{transform:scale(1.13)}}
+.status{min-height:26px;color:var(--cyan);margin:4px 0 12px}
+button,select,input{font:inherit}
+button{border:0;border-radius:999px;padding:14px 22px;background:linear-gradient(110deg,#5adff4,#8b82ff);color:#071126;font-weight:700;box-shadow:0 8px 28px #4c9dff44}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.55}
+.card{margin:22px auto 0;padding:17px;border:1px solid #8daeff33;border-radius:18px;background:#0d1733bb;text-align:left}
+label{display:block;color:#b9c9ed;font-size:14px;margin:10px 0 5px}
+input,select{width:100%;padding:11px 12px;border:1px solid #718ac655;border-radius:10px;background:#080f27;color:#fff}
+#heard{min-height:52px;color:#e8f4ff;line-height:1.5;overflow-wrap:anywhere}
+.note{font-size:12px;color:#9eacd0;line-height:1.5;margin:16px 4px}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="heading">АЛЬФРЕД</h1>
+  <p class="sub">Ваш персональный голосовой помощник</p>
+  <div class="scene" aria-label="Космическая сфера Альфреда">
+    <div class="orbit"></div><div class="orbit two"></div><div class="sphere" id="sphere"></div>
+  </div>
+  <div class="status" id="status" role="status">Готов к разговору</div>
+  <button id="talk">🎙 Начать разговор</button>
+  <section class="card">
+    <label for="name">Имя помощника</label>
+    <input id="name" value="Альфред" maxlength="24">
+    <label for="voice">Голос</label>
+    <select id="voice"><option value="male">Мужской</option><option value="female">Женский</option></select>
+    <label for="mood">Манера общения</label>
+    <select id="mood"><option>Дружелюбная, спокойная, с лёгким юмором</option><option>Строгая и деловая</option><option>Непринуждённая и весёлая</option></select>
+    <label>Что я услышал</label>
+    <div id="heard">Здесь появится распознанная речь.</div>
+  </section>
+  <p class="note">Это ранняя бесплатная версия. Распознавание речи зависит от поддержки браузера и доступных языковых голосов. Пока Альфред отвечает короткими демонстрационными фразами — подключение полноценного ИИ будет следующим этапом.</p>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const status=$('status'), button=$('talk'), sphere=$('sphere');
+ let recognition=null, listening=false;
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ function say(text){
+   if(!('speechSynthesis' in window)){status.textContent='Браузер не поддерживает озвучивание.';return;}
+   speechSynthesis.cancel();
+   const utterance=new SpeechSynthesisUtterance(text);
+   utterance.lang='ru-RU';
+   const voices=speechSynthesis.getVoices();
+   const ru=voices.filter(v=>v.lang.toLowerCase().startsWith('ru'));
+   const femaleHints=/female|woman|жен|alena|milena|irina|katya/i;
+   const maleHints=/male|man|муж|dmitry|yuri|pavel/i;
+   const preferred=ru.find(v=>$( 'voice').value==='female'?femaleHints.test(v.name):maleHints.test(v.name));
+   if(preferred) utterance.voice=preferred;
+   speechSynthesis.speak(utterance);
+ }
+ function stop(){
+   listening=false;sphere.classList.remove('listening');button.disabled=false;
+   button.textContent='🎙 Начать разговор';
+ }
+ button.addEventListener('click',()=>{
+   if(!SpeechRecognition){
+     status.textContent='Распознавание речи не поддерживается этим браузером. Откройте страницу в актуальном Google Chrome.';
+     return;
+   }
+   if(listening){recognition&&recognition.stop();return;}
+   try{
+     recognition=new SpeechRecognition();
+     recognition.lang='ru-RU';recognition.interimResults=false;recognition.maxAlternatives=1;
+     recognition.onstart=()=>{listening=true;sphere.classList.add('listening');button.textContent='Слушаю… (нажмите, чтобы остановить)';status.textContent='Говорите, я слушаю';};
+     recognition.onresult=e=>{
+       const phrase=e.results[0][0].transcript;
+       $('heard').textContent=phrase;
+       const name=$('name').value.trim()||'Альфред';
+       status.textContent='Речь распознана';
+       say('Я услышал: '+phrase+'. Я пока учусь, и скоро смогу отвечать на ваши вопросы. С вами '+name+'.');
+     };
+     recognition.onerror=e=>{
+       const messages={ 'not-allowed':'Нет разрешения на микрофон. Проверьте разрешения сайта в Chrome.','service-not-allowed':'Браузер запретил службу распознавания речи.','no-speech':'Я не услышал речь. Попробуйте ещё раз.','network':'Для распознавания речи может потребоваться подключение к интернету.'};
+       status.textContent=messages[e.error]||('Ошибка распознавания: '+e.error);
+     };
+     recognition.onend=()=>{stop();if(status.textContent==='Говорите, я слушаю')status.textContent='Нажмите кнопку и попробуйте ещё раз';};
+     recognition.start();
+   }catch(err){stop();status.textContent='Не удалось запустить микрофон: '+err.message;}
+ });
+ $('name').addEventListener('input',()=>{$('heading').textContent=$('name').value.trim().toUpperCase()||'АЛЬФРЕД';});
+ if('speechSynthesis' in window) speechSynthesis.onvoiceschanged=()=>{};
+})();
+</script>
+</body>
+</html>
